@@ -13,6 +13,8 @@ const UserSchema = new mongoose.Schema(
       index: true,
     },
     cityId: { type: mongoose.Schema.Types.ObjectId, ref: 'City', index: true }, // Город бухгалтера
+    // НОП (sales_head), к которому привязан ТП/супервайзер. НОП с командой видит только её отметки.
+    salesHeadId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true, default: null },
     fullName: { type: String },
     phone: { type: String },
     active: { type: Boolean, default: true },

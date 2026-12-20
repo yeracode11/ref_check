@@ -18,6 +18,7 @@ const {
 } = require('../lib/checkinService');
 const { invalidateCheckinStatsCache } = require('../lib/checkinStatsCache');
 const { applyFindMaxTime } = require('../lib/mongoQueryLimits');
+const { getSalesHeadTeamManagerIds } = require('../lib/salesTeam');
 
 const router = express.Router();
 
@@ -92,6 +93,11 @@ router.get('/', authenticateToken, async (req, res) => {
       const cityId = getAssignedCityId(req.user);
       if (cityId) {
         Object.assign(filter, await getCheckinFilterForCity(cityId));
+      }
+      // НОП с привязанной командой видит только отметки своих ТП/супервайзеров
+      const teamManagerIds = await getSalesHeadTeamManagerIds(req.user);
+      if (teamManagerIds) {
+        filter.managerId = { $in: teamManagerIds };
       }
     } else {
       // Для админов и других ролей можно использовать query параметры
@@ -246,6 +252,10 @@ router.get('/:id', authenticateToken, async (req, res) => {
         return res.status(403).json({ error: 'Access denied' });
       }
     } else if (['accountant', 'service_manager', 'sales_head'].includes(req.user.role)) {
+      const teamManagerIds = await getSalesHeadTeamManagerIds(req.user);
+      if (teamManagerIds && !teamManagerIds.includes(String(item.managerId))) {
+        return res.status(403).json({ error: 'Access denied' });
+      }
       if (item.fridgeRef) {
         const fridge = await Fridge.findById(item.fridgeRef).select('cityId').lean();
         if (!fridge || !userCanAccessCity(req.user, fridge.cityId)) {

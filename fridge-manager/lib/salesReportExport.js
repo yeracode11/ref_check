@@ -21,6 +21,7 @@ const { legacyNumericFridgeIdVariant, bareFridgeId } = require('./fridgeIdFormat
 const { labelsFromCompletedWorks } = require('./mxoRepairWorks');
 const { isComplexRepairRecord } = require('./repairHelpers');
 const { parseExportPeriod } = require('./exportPeriod');
+const { getSalesHeadTeamManagerIds } = require('./salesTeam');
 
 const FRIDGE_TYPE_LABELS = {
   regular: 'Обычный',
@@ -385,7 +386,12 @@ function fetchVisitCategorySheets(exportContext, nowMs = Date.now()) {
   );
 }
 
-async function fetchCheckinSummarySheetRows(fridges, limit = CHECKIN_SUMMARY_MAX_ROWS, since = null) {
+async function fetchCheckinSummarySheetRows(
+  fridges,
+  limit = CHECKIN_SUMMARY_MAX_ROWS,
+  since = null,
+  teamManagerIds = null,
+) {
   if (!fridges?.length) return [];
 
   const fridgeObjectIds = fridges.map((f) => f._id).filter(Boolean);
@@ -402,6 +408,7 @@ async function fetchCheckinSummarySheetRows(fridges, limit = CHECKIN_SUMMARY_MAX
 
   const checkinQuery = { fridgeRef: { $in: fridgeObjectIds } };
   if (since) checkinQuery.visitedAt = { $gte: since };
+  if (teamManagerIds) checkinQuery.managerId = { $in: teamManagerIds };
 
   const checkins = await Checkin.find(checkinQuery)
     .sort({ visitedAt: -1 })
@@ -632,10 +639,16 @@ async function generateFullExportBuffer(user, query = {}, opts = {}) {
     excludeFreshVisits: opts.excludeFreshVisits ?? !accountantExport,
   };
   const exportContext = await loadFullExportContext(user, query, exportOpts);
+  const teamManagerIds = await getSalesHeadTeamManagerIds(user);
   const [fridgeRows, reportSheets, checkinRows] = await Promise.all([
     fetchFridgeListSheetRows(user, query, exportOpts, exportContext),
     buildExportReportSheets(user, query, exportContext, exportOpts),
-    fetchCheckinSummarySheetRows(exportContext.fridges, CHECKIN_SUMMARY_MAX_ROWS, exportPeriod.since),
+    fetchCheckinSummarySheetRows(
+      exportContext.fridges,
+      CHECKIN_SUMMARY_MAX_ROWS,
+      exportPeriod.since,
+      teamManagerIds,
+    ),
   ]);
   return buildSalesReportWorkbook(reportSheets, fridgeRows, checkinRows);
 }

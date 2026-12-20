@@ -33,6 +33,7 @@ const {
 } = require('../lib/cityScope');
 const { buildCaseInsensitiveRegex } = require('../lib/stringHelpers');
 const { labelsFromCompletedWorks } = require('../lib/mxoRepairWorks');
+const { getSalesHeadTeamManagerIds, withTeamCheckinFilter } = require('../lib/salesTeam');
 
 const router = express.Router();
 
@@ -214,9 +215,12 @@ router.get('/checkins', authenticateToken, requireSalesHead, async (req, res) =>
       if (toDate) filter.visitedAt.$lte = toDate;
     }
 
+    const teamManagerIds = await getSalesHeadTeamManagerIds(req.user);
+    const scopedFilter = withTeamCheckinFilter(filter, teamManagerIds);
+
     const [items, total] = await Promise.all([
-      Checkin.find(filter).sort({ visitedAt: -1 }).skip(skipNum).limit(limitNum).lean(),
-      Checkin.countDocuments(filter),
+      Checkin.find(scopedFilter).sort({ visitedAt: -1 }).skip(skipNum).limit(limitNum).lean(),
+      Checkin.countDocuments(scopedFilter),
     ]);
 
     const managerIds = [...new Set(items.map((i) => i.managerId).filter(Boolean))];
@@ -274,9 +278,11 @@ router.get('/activity', authenticateToken, requireSalesHead, async (req, res) =>
       });
     });
 
-    const checkinFilter = scopedCityId
-      ? await getCheckinFilterForCity(scopedCityId)
-      : {};
+    const teamManagerIds = await getSalesHeadTeamManagerIds(req.user);
+    const checkinFilter = withTeamCheckinFilter(
+      scopedCityId ? await getCheckinFilterForCity(scopedCityId) : {},
+      teamManagerIds,
+    );
 
     const fetchLimit = Math.min(limitNum * 3, 150);
     const [checkinItems, repairItems] = await Promise.all([
@@ -391,10 +397,13 @@ router.get('/analytics', authenticateToken, requireSalesHead, async (req, res) =
         ? { fridgeId: { $in: expandCheckinFridgeIdsForInQuery(checkinIdList) } }
         : { fridgeId: '__none__' });
 
+    const teamManagerIds = await getSalesHeadTeamManagerIds(req.user);
+    const teamCond = teamManagerIds ? [{ managerId: { $in: teamManagerIds } }] : [];
     const checkinMatchBase = {
       $and: [
         { visitedAt: { $gte: since } },
         checkinScopeFilter,
+        ...teamCond,
       ],
     };
     const brokenCheckinMatch = {
@@ -402,6 +411,7 @@ router.get('/analytics', authenticateToken, requireSalesHead, async (req, res) =
         { fridgeCondition: 'broken' },
         { visitedAt: { $gte: since } },
         checkinScopeFilter,
+        ...teamCond,
       ],
     };
 
