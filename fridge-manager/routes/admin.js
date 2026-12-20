@@ -36,6 +36,7 @@ const { buildCaseInsensitiveRegex } = require('../lib/stringHelpers');
 const { buildMapLocationFilter, isMapMarkersRequest } = require('../lib/mapFridgeQuery');
 const { fetchMapFridgeViewport, fetchMapFridgeBulk } = require('../lib/mapFridgeViewport');
 const { attachLongRunningTimeouts } = require('../lib/longRunningHttp');
+const { getSalesHeadTeamManagerIds, withTeamCheckinFilter } = require('../lib/salesTeam');
 const XLSX = require('xlsx');
 
 // Настройка multer для загрузки Excel
@@ -1475,7 +1476,10 @@ router.get('/analytics/accountant', authenticateToken, requireAdminOrAccountantO
       });
     }
 
-    const periodMatch = await buildAnalyticsPeriodMatch(scopedCityId, startDate);
+    const periodMatch = withTeamCheckinFilter(
+      await buildAnalyticsPeriodMatch(scopedCityId, startDate),
+      await getSalesHeadTeamManagerIds(req.user),
+    );
 
     const statsCacheKey = JSON.stringify({ route: 'accountant-analytics', cityId: String(scopedCityId) });
     const statsByFridgeId = await getCheckinStatsForFridges(cityFridges, statsCacheKey, { useCache: true });

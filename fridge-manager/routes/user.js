@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const { normalizeCityId } = require('../lib/cityScope');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
@@ -69,7 +70,7 @@ router.post('/', async (req, res) => {
 // PATCH /api/users/:id
 router.patch('/:id', async (req, res) => {
   try {
-    const { username, password, role, fullName, phone, cityId, active } = req.body;
+    const { username, password, role, fullName, phone, cityId, active, salesHeadId } = req.body;
 
     const user = await User.findById(req.params.id);
     if (!user) return res.status(404).json({ error: 'Not found' });
@@ -91,6 +92,19 @@ router.patch('/:id', async (req, res) => {
     if (phone !== undefined) user.phone = phone;
     if (cityId !== undefined) user.cityId = normalizeCityId(cityId);
     if (active !== undefined) user.active = active;
+    if (salesHeadId !== undefined) {
+      if (!salesHeadId) {
+        user.salesHeadId = null;
+      } else {
+        const head = mongoose.isValidObjectId(String(salesHeadId))
+          ? await User.findById(salesHeadId).select('role').lean()
+          : null;
+        if (!head || head.role !== 'sales_head') {
+          return res.status(400).json({ error: 'salesHeadId должен указывать на НОП (sales_head)' });
+        }
+        user.salesHeadId = head._id;
+      }
+    }
     if (password && password.length >= 6) {
       user.password = password;
     }
