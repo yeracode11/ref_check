@@ -35,3 +35,41 @@ test('getSalesHeadTeamManagerIds: НОП без команды → null, с ко
   members = [{ _id: '6a8d1b6093774003fb8fa7c6', username: '02-BC1-101' }];
   assert.deepStrictEqual(await getSalesHeadTeamManagerIds(head), ['6a8d1b6093774003fb8fa7c6', '02-BC1-101']);
 });
+
+test('getTeamCheckinStatsByFridge: пустая команда → пустая карта', async () => {
+  const { getTeamCheckinStatsByFridge } = require('../lib/salesTeam');
+  assert.strictEqual((await getTeamCheckinStatsByFridge(null)).size, 0);
+  assert.strictEqual((await getTeamCheckinStatsByFridge([])).size, 0);
+});
+
+test('getTeamCheckinStatsByFridge: последняя отметка команды по fridgeRef, с кэшем', async (t) => {
+  const Checkin = require('../models/Checkin');
+  const { getTeamCheckinStatsByFridge, invalidateTeamCheckinStatsCache } = require('../lib/salesTeam');
+  invalidateTeamCheckinStatsCache();
+  let calls = 0;
+  t.mock.method(Checkin, 'aggregate', (pipeline) => {
+    calls += 1;
+    assert.deepStrictEqual(pipeline[0].$match.managerId, { $in: ['02-BC1-101'] });
+    return {
+      option: async () => [
+        { _id: 'f1', lastVisit: new Date('2026-12-01'), lastFridgeCondition: 'working', totalCheckins: 3 },
+      ],
+    };
+  });
+  const stats = await getTeamCheckinStatsByFridge(['02-BC1-101']);
+  assert.strictEqual(stats.get('f1').totalCheckins, 3);
+  await getTeamCheckinStatsByFridge(['02-BC1-101']);
+  assert.strictEqual(calls, 1);
+  invalidateTeamCheckinStatsCache();
+});
+
+test('getMapScopeManagerIds: супервайзер НОП → только свои id, без НОП → null', async (t) => {
+  const { getMapScopeManagerIds } = require('../lib/salesTeam');
+  let me = { _id: '6a8d1b6093774003fb8fa7c6', username: '02-BC1-101', salesHeadId: '6a2622580bb4acb6ad3b915a' };
+  t.mock.method(User, 'findById', () => ({ select: () => ({ lean: async () => me }) }));
+  const user = { role: 'manager', id: '6a8d1b6093774003fb8fa7c6', username: '02-BC1-101' };
+  assert.deepStrictEqual(await getMapScopeManagerIds(user), ['6a8d1b6093774003fb8fa7c6', '02-BC1-101']);
+  me = { ...me, salesHeadId: null };
+  assert.strictEqual(await getMapScopeManagerIds(user), null);
+  assert.strictEqual(await getMapScopeManagerIds({ role: 'accountant', id: '6a8d1b6093774003fb8fa7c6' }), null);
+});

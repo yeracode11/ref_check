@@ -9,6 +9,8 @@ type User = {
   fullName?: string;
   /** Строка в JWT; объект после populate в /api/auth/me */
   cityId?: string | { _id: string; name?: string; code?: string };
+  /** НОП, к которому привязан ТП/супервайзер (есть — показываем карту своих отметок) */
+  salesHeadId?: string | null;
 };
 
 type AuthContextType = {

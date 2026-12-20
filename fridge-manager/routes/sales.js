@@ -33,7 +33,11 @@ const {
 } = require('../lib/cityScope');
 const { buildCaseInsensitiveRegex } = require('../lib/stringHelpers');
 const { labelsFromCompletedWorks } = require('../lib/mxoRepairWorks');
-const { getSalesHeadTeamManagerIds, withTeamCheckinFilter } = require('../lib/salesTeam');
+const {
+  getSalesHeadTeamManagerIds,
+  withTeamCheckinFilter,
+  getTeamCheckinStatsByFridge,
+} = require('../lib/salesTeam');
 
 const router = express.Router();
 
@@ -127,13 +131,24 @@ router.get('/map', authenticateToken, requireSalesHead, async (req, res) => {
       fridgeQuery.cityId = scopedCityId;
     }
 
+    const teamManagerIds = await getSalesHeadTeamManagerIds(req.user);
+    const teamStats = teamManagerIds ? await getTeamCheckinStatsByFridge(teamManagerIds) : null;
+    if (teamStats) {
+      fridgeQuery._id = {
+        $in: [...teamStats.keys()]
+          .filter((id) => mongoose.isValidObjectId(id))
+          .map((id) => new mongoose.Types.ObjectId(id)),
+      };
+    }
+
     const fridges = await Fridge.find(fridgeQuery)
       .populate('cityId', 'name code')
       .sort({ createdAt: -1 })
       .lean();
 
     const cacheScopeKey = JSON.stringify({ ...fridgeQuery, route: 'sales-map' });
-    const statsByFridgeId = await getCheckinStatsForFridgeQuery(fridgeQuery, cacheScopeKey, { useCache: true });
+    const statsByFridgeId = teamStats
+      || await getCheckinStatsForFridgeQuery(fridgeQuery, cacheScopeKey, { useCache: true });
     const now = Date.now();
 
     const result = fridges.map((f) => {

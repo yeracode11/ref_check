@@ -3,6 +3,7 @@ const Fridge = require('../models/Fridge');
 const { buildMapLocationFilter, applyMapVisibleFilters } = require('./mapFridgeQuery');
 const { resolveCityFilter } = require('./cityScope');
 const { getCheckinStatsForFridges } = require('./checkinStatsCache');
+const { getMapScopeManagerIds, getTeamCheckinStatsByFridge } = require('./salesTeam');
 const {
   combinedVisitMapStatus,
   getLastVisitFromStatsMap,
@@ -214,6 +215,16 @@ async function fetchMapFridgeBulk(user, query) {
   const limitRaw = parseInt(query.limit, 10);
   const limit = Math.min(5000, Math.max(100, Number.isFinite(limitRaw) ? limitRaw : 3000));
   const filter = buildBulkFilter(user, query);
+  // НОП с командой — точки команды; супервайзер НОП — только свои точки. Статус — по их последней отметке.
+  const teamManagerIds = await getMapScopeManagerIds(user);
+  const teamStats = teamManagerIds ? await getTeamCheckinStatsByFridge(teamManagerIds) : null;
+  if (teamStats) {
+    filter._id = {
+      $in: [...teamStats.keys()]
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id)),
+    };
+  }
   const warehouseHiddenFilter = {
     active: true,
     ...buildMapLocationFilter(),
@@ -225,6 +236,9 @@ async function fetchMapFridgeBulk(user, query) {
   };
   if (filter.cityId) {
     warehouseHiddenFilter.cityId = filter.cityId;
+  }
+  if (filter._id) {
+    warehouseHiddenFilter._id = filter._id;
   }
 
   const [total, fridges, warehouseHidden] = await Promise.all([
@@ -238,7 +252,7 @@ async function fetchMapFridgeBulk(user, query) {
     Fridge.countDocuments(warehouseHiddenFilter),
   ]);
 
-  const statsByFridgeId = await getCheckinStatsForFridges(
+  const statsByFridgeId = teamStats || await getCheckinStatsForFridges(
     fridges,
     JSON.stringify({ bulk: true, cityId: query.cityId || 'all', skip, limit }),
     { useCache: true },

@@ -15,6 +15,8 @@ const cacheByScope = new Map();
 
 function invalidateCheckinStatsCache() {
   cacheByScope.clear();
+  // кэш карты команды НОП (lib/salesTeam.js); require внутри — без циклической зависимости при загрузке
+  require('./salesTeam').invalidateTeamCheckinStatsCache();
 }
 
 function mergeStatsEntry(existing, visitAt, condition, addCount = 1) {
