@@ -107,6 +107,8 @@ export default function SalesHeadDashboard() {
   const [equipmentFilter, setEquipmentFilter] = useState('all');
 
   const [mapRefreshKey, setMapRefreshKey] = useState(0);
+  const [team, setTeam] = useState<Array<{ id: string; username: string; fullName: string }>>([]);
+  const [mapManagerId, setMapManagerId] = useState('');
 
   const [activity, setActivity] = useState<ActivityRow[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(true);
@@ -142,6 +144,13 @@ export default function SalesHeadDashboard() {
         .catch(console.error);
     }
   }, [user, isSalesHead, isAdmin]);
+
+  useEffect(() => {
+    if (!isSalesHead) return;
+    api.get('/api/sales/team')
+      .then((res) => setTeam(Array.isArray(res.data) ? res.data : []))
+      .catch(() => setTeam([]));
+  }, [isSalesHead]);
 
   const loadFridges = useCallback(async (skip = 0, reset = false) => {
     if (!user) return;
@@ -348,8 +357,25 @@ export default function SalesHeadDashboard() {
           Карта холодильников
           {cityName && <span className="text-blue-600 ml-2 font-normal">— {cityName}</span>}
         </h2>
+        {team.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label htmlFor="map-supervisor" className="text-sm text-slate-600">Супервайзер:</label>
+            <select
+              id="map-supervisor"
+              value={mapManagerId}
+              onChange={(e) => setMapManagerId(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Все ({team.length})</option>
+              {team.map((m) => (
+                <option key={m.id} value={m.id}>{m.username}</option>
+              ))}
+            </select>
+          </div>
+        )}
         <AdminFridgeMap
-          key={`${mapCityId}-${mapRefreshKey}`}
+          key={`${mapCityId}-${mapRefreshKey}-${mapManagerId}`}
+          managerId={mapManagerId || undefined}
           cityId={mapCityId}
           cityName={cityName}
           cityCode={cities.find((c) => c._id === mapCityId)?.code}

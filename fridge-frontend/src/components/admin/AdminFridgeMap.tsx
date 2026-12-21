@@ -47,6 +47,8 @@ type Props = {
   cityId?: string;
   cityName?: string;
   cityCode?: string;
+  /** Только для НОП с командой: показать точки одного супервайзера */
+  managerId?: string;
 };
 
 type DataPhase = 'loading' | 'ready' | 'error';
@@ -416,7 +418,7 @@ function LoadingOverlay({
   );
 }
 
-function AdminFridgeMapInner({ cityId: cityIdProp, cityName, cityCode }: Props) {
+function AdminFridgeMapInner({ cityId: cityIdProp, cityName, cityCode, managerId }: Props) {
   const cityId = resolveUserCityId(cityIdProp);
   const mapRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -570,6 +572,9 @@ function AdminFridgeMapInner({ cityId: cityIdProp, cityName, cityCode }: Props) 
     if (targetCityId && targetCityId !== 'all') {
       params.set('cityId', targetCityId);
     }
+    if (managerId) {
+      params.set('managerId', managerId);
+    }
 
     let skip = 0;
     let hiddenWarehouse = 0;
@@ -609,7 +614,7 @@ function AdminFridgeMapInner({ cityId: cityIdProp, cityName, cityCode }: Props) 
       setDataPhase('error');
       setHint(err?.response?.data?.error || err?.message || 'Ошибка загрузки карты');
     }
-  }, [renderAllPoints, cityName, cityCode]);
+  }, [renderAllPoints, cityName, cityCode, managerId]);
 
   useLayoutEffect(() => {
     if (!cityId || !mapRef.current) return undefined;

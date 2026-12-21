@@ -62,3 +62,22 @@ test('getTeamCheckinStatsByFridge: последняя отметка коман�
   assert.strictEqual(calls, 1);
   invalidateTeamCheckinStatsCache();
 });
+
+test('getSalesHeadMapManagerIds: вся команда, выбранный супервайзер, чужой игнорируется', async (t) => {
+  const { getSalesHeadMapManagerIds } = require('../lib/salesTeam');
+  const head = { role: 'sales_head', id: '6a2622580bb4acb6ad3b915a' };
+  const members = [
+    { _id: '6a8d1b6093774003fb8fa7c6', username: '02-BC1-101' },
+    { _id: '6a8d1b7a93774003fb8fa8d6', username: '02-BC1-201' },
+  ];
+  t.mock.method(User, 'find', () => {
+    const q = { select: () => q, sort: () => q, lean: async () => members };
+    return q;
+  });
+  assert.strictEqual((await getSalesHeadMapManagerIds(head, '')).length, 4);
+  assert.deepStrictEqual(
+    await getSalesHeadMapManagerIds(head, '6a8d1b7a93774003fb8fa8d6'),
+    ['6a8d1b7a93774003fb8fa8d6', '02-BC1-201'],
+  );
+  assert.strictEqual((await getSalesHeadMapManagerIds(head, 'someone-else')).length, 4);
+});

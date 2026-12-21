@@ -37,6 +37,7 @@ const {
   getSalesHeadTeamManagerIds,
   withTeamCheckinFilter,
   getTeamCheckinStatsByFridge,
+  getSalesHeadTeamMembers,
 } = require('../lib/salesTeam');
 
 const router = express.Router();
@@ -54,6 +55,16 @@ function parseDate(dateString) {
   const d = new Date(dateString);
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
+
+// GET /api/sales/team — супервайзеры, привязанные к НОП (для фильтра карты)
+router.get('/team', authenticateToken, requireSalesHead, async (req, res) => {
+  try {
+    const members = await getSalesHeadTeamMembers(req.user);
+    return res.json(members.map((m) => ({ id: String(m._id), username: m.username, fullName: m.fullName || '' })));
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to fetch team', details: err.message });
+  }
+});
 
 // GET /api/sales/fridges — список для НОП с фильтрами
 router.get('/fridges', authenticateToken, requireSalesHead, async (req, res) => {

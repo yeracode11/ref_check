@@ -23,6 +23,30 @@ async function getSalesHeadTeamManagerIds(user) {
   return [...ids];
 }
 
+/** Сотрудники команды НОП (для выпадающего списка). Пустой массив, если команды нет. */
+async function getSalesHeadTeamMembers(user) {
+  if (!user || user.role !== 'sales_head' || !user.id) return [];
+  if (!mongoose.isValidObjectId(String(user.id))) return [];
+  return User.find({ salesHeadId: user.id })
+    .select('_id username fullName')
+    .sort({ username: 1 })
+    .lean();
+}
+
+/**
+ * managerId для карты НОП: вся команда или один выбранный сотрудник команды.
+ * Чужой сотрудник в selectedMemberId игнорируется (остаётся вся команда).
+ */
+async function getSalesHeadMapManagerIds(user, selectedMemberId) {
+  const teamIds = await getSalesHeadTeamManagerIds(user);
+  if (!teamIds || !selectedMemberId) return teamIds;
+  const selected = String(selectedMemberId).trim();
+  const members = await getSalesHeadTeamMembers(user);
+  const member = members.find((m) => String(m._id) === selected || m.username === selected);
+  if (!member) return teamIds;
+  return [String(member._id), member.username].filter(Boolean);
+}
+
 /** Добавляет к фильтру отметок ограничение по команде НОП (если команда задана). */
 function withTeamCheckinFilter(filter, teamManagerIds) {
   if (!teamManagerIds) return filter;
@@ -78,4 +102,6 @@ module.exports = {
   withTeamCheckinFilter,
   getTeamCheckinStatsByFridge,
   invalidateTeamCheckinStatsCache,
+  getSalesHeadTeamMembers,
+  getSalesHeadMapManagerIds,
 };
