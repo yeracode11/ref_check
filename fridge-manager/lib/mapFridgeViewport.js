@@ -3,7 +3,7 @@ const Fridge = require('../models/Fridge');
 const { buildMapLocationFilter, applyMapVisibleFilters } = require('./mapFridgeQuery');
 const { resolveCityFilter } = require('./cityScope');
 const { getCheckinStatsForFridges } = require('./checkinStatsCache');
-const { getMapScopeManagerIds, getTeamCheckinStatsByFridge } = require('./salesTeam');
+const { getSalesHeadTeamManagerIds, getTeamCheckinStatsByFridge } = require('./salesTeam');
 const {
   combinedVisitMapStatus,
   mapMarkerVisitStatus,
@@ -217,8 +217,8 @@ async function fetchMapFridgeBulk(user, query) {
   const limitRaw = parseInt(query.limit, 10);
   const limit = Math.min(5000, Math.max(100, Number.isFinite(limitRaw) ? limitRaw : 3000));
   const filter = buildBulkFilter(user, query);
-  // НОП с командой — точки команды; супервайзер НОП — только свои точки. Статус — по их последней отметке.
-  const teamManagerIds = await getMapScopeManagerIds(user);
+  // НОП с командой: только холодильники, где отмечались его ТП, статус — по их последней отметке
+  const teamManagerIds = await getSalesHeadTeamManagerIds(user);
   const teamStats = teamManagerIds ? await getTeamCheckinStatsByFridge(teamManagerIds) : null;
   if (teamStats) {
     filter._id = {

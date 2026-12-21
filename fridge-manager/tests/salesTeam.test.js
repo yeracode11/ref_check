@@ -62,14 +62,3 @@ test('getTeamCheckinStatsByFridge: последняя отметка коман�
   assert.strictEqual(calls, 1);
   invalidateTeamCheckinStatsCache();
 });
-
-test('getMapScopeManagerIds: супервайзер НОП → только свои id, без НОП → null', async (t) => {
-  const { getMapScopeManagerIds } = require('../lib/salesTeam');
-  let me = { _id: '6a8d1b6093774003fb8fa7c6', username: '02-BC1-101', salesHeadId: '6a2622580bb4acb6ad3b915a' };
-  t.mock.method(User, 'findById', () => ({ select: () => ({ lean: async () => me }) }));
-  const user = { role: 'manager', id: '6a8d1b6093774003fb8fa7c6', username: '02-BC1-101' };
-  assert.deepStrictEqual(await getMapScopeManagerIds(user), ['6a8d1b6093774003fb8fa7c6', '02-BC1-101']);
-  me = { ...me, salesHeadId: null };
-  assert.strictEqual(await getMapScopeManagerIds(user), null);
-  assert.strictEqual(await getMapScopeManagerIds({ role: 'accountant', id: '6a8d1b6093774003fb8fa7c6' }), null);
-});

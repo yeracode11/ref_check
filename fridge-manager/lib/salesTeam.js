@@ -23,23 +23,6 @@ async function getSalesHeadTeamManagerIds(user) {
   return [...ids];
 }
 
-/**
- * Чьи отметки показывать на карте:
- * - НОП с командой → отметки команды;
- * - ТП/супервайзер, привязанный к НОП → только свои отметки;
- * - остальные → null (карта как раньше).
- */
-async function getMapScopeManagerIds(user) {
-  if (!user) return null;
-  if (user.role === 'sales_head') return getSalesHeadTeamManagerIds(user);
-  if (user.role === 'manager' && user.id && mongoose.isValidObjectId(String(user.id))) {
-    const me = await User.findById(user.id).select('_id username salesHeadId').lean();
-    if (!me || !me.salesHeadId) return null;
-    return [String(me._id), me.username].filter(Boolean);
-  }
-  return null;
-}
-
 /** Добавляет к фильтру отметок ограничение по команде НОП (если команда задана). */
 function withTeamCheckinFilter(filter, teamManagerIds) {
   if (!teamManagerIds) return filter;
@@ -95,5 +78,4 @@ module.exports = {
   withTeamCheckinFilter,
   getTeamCheckinStatsByFridge,
   invalidateTeamCheckinStatsCache,
-  getMapScopeManagerIds,
 };

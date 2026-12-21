@@ -5,8 +5,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { Card, Badge } from '../components/ui/Card';
 import { LoadingSpinner, LoadingCard, EmptyState } from '../components/ui/Loading';
 import { GeocodedAddress } from '../components/ui/GeocodedAddress';
-import { AdminFridgeMap } from '../components/admin/AdminFridgeMap';
-import { resolveUserCityId } from '../utils/userCityId';
 
 type Checkin = {
   id: number;
@@ -25,10 +23,6 @@ type Checkin = {
 export default function CheckinsList() {
   const { user } = useAuth();
   const isManager = user?.role === 'manager';
-  const showOwnMap = isManager && !!user?.salesHeadId;
-  const ownMapCityId = resolveUserCityId(user?.cityId);
-  const ownMapCityName = typeof user?.cityId === 'object' ? user?.cityId?.name : undefined;
-  const ownMapCityCode = typeof user?.cityId === 'object' ? user?.cityId?.code : undefined;
   const [items, setItems] = useState<Checkin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,13 +116,6 @@ export default function CheckinsList() {
           </button>
         </Link>
       </div>
-
-      {showOwnMap && (
-        <Card>
-          <h2 className="text-lg font-semibold text-slate-900 mb-4">Карта моих отметок</h2>
-          <AdminFridgeMap cityId={ownMapCityId} cityName={ownMapCityName} cityCode={ownMapCityCode} />
-        </Card>
-      )}
 
       {/* Search */}
       <Card className="bg-slate-50">

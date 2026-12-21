@@ -41,7 +41,6 @@ const { attachLongRunningTimeouts } = require('../lib/longRunningHttp');
 const {
   getSalesHeadTeamManagerIds,
   withTeamCheckinFilter,
-  getMapScopeManagerIds,
 } = require('../lib/salesTeam');
 const XLSX = require('xlsx');
 
@@ -292,16 +291,8 @@ router.get('/map-fridges', authenticateToken, requireAdminOrAccountantOrSalesHea
 
 // GET /api/admin/map-fridges/bulk?cityId=&skip=&limit=
 // Все точки города порциями — клиент lazy load, потом одна отрисовка на карте.
-router.get('/map-fridges/bulk', authenticateToken, async (req, res) => {
+router.get('/map-fridges/bulk', authenticateToken, requireAdminOrAccountantOrSalesHead, async (req, res) => {
   try {
-    if (req.user.role === 'manager') {
-      // Карта ТП: только супервайзерам, привязанным к НОП, и только по их собственным отметкам
-      if (!(await getMapScopeManagerIds(req.user))) {
-        return res.status(403).json({ error: 'Карта недоступна для этого аккаунта' });
-      }
-    } else if (!['admin', 'accountant', 'sales_head'].includes(req.user.role)) {
-      return res.status(403).json({ error: 'Admin, Accountant or Sales Head access required' });
-    }
     if (req.user.role === 'sales_head' && !getAssignedCityId(req.user)) {
       return res.status(403).json({
         error: 'Для НОП не назначен город. Обратитесь к администратору.',
