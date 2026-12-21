@@ -7,6 +7,7 @@ import { resolveUserCityId } from '../utils/userCityId';
 import { buildLoginPath, saveAuthReturnTo } from '../utils/authRedirect';
 import { Card, Button, Badge } from '../components/ui/Card';
 import { useDeviceGeolocation } from '../hooks/useDeviceGeolocation';
+import ServiceFridgeScanPage from './ServiceFridgeScanPage';
 
 type Fridge = {
   _id: string;
@@ -32,7 +33,7 @@ type RouteParams = {
 
 export default function CheckinPage() {
   const { code: rawCode } = useParams<RouteParams>();
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -110,14 +111,6 @@ export default function CheckinPage() {
       alive = false;
     };
   }, [code]);
-
-  // МХО: QR ведёт на карточку холодильника (ремонт), не на отметку ТП
-  useEffect(() => {
-    if (authLoading || !user || !code) return;
-    if (user.role === 'service_manager') {
-      navigate(`/fridges?open=${encodeURIComponent(code)}`, { replace: true });
-    }
-  }, [authLoading, user, code, navigate]);
 
   async function handleCheckin(e: React.FormEvent) {
     e.preventDefault();
@@ -211,14 +204,8 @@ export default function CheckinPage() {
     );
   }
 
-  if (user.role === 'service_manager') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-        <Card className="max-w-md w-full">
-          <p className="text-slate-600 text-sm">Открываем карточку холодильника…</p>
-        </Card>
-      </div>
-    );
+  if (user.role === 'service_manager' && fridge) {
+    return <ServiceFridgeScanPage fridge={fridge} autoOpenForm />;
   }
 
   if (user.role !== 'manager' && user.role !== 'admin') {

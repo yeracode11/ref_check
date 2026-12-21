@@ -5,7 +5,7 @@ const Checkin = require('../models/Checkin');
 const Repair = require('../models/Repair');
 const { authenticateToken, requireAdminOrAccountant } = require('../middleware/auth');
 const { isComplexRepairRecord, estimateRepairCostRecord } = require('../lib/repairHelpers');
-const { isCityScopedRole, userCanAccessCity, getAssignedCityId, ensureCityScopedUserHasCity } = require('../lib/cityScope');
+const { resolveCityFilter, userCanAccessCity, ensureCityScopedUserHasCity } = require('../lib/cityScope');
 const { buildCaseInsensitiveRegex } = require('../lib/stringHelpers');
 const {
   buildCheckinFridgeIdCandidates,
@@ -151,10 +151,11 @@ router.get('/', authenticateToken, async (req, res) => {
 
     // QR/отметка: code глобально уникален — ищем без фильтра города менеджера,
     // чтобы показать реальный cityId холодильника (POST /checkins проверит доступ).
-    if (isCityScopedRole(req.user.role) && !isExactCodeLookup) {
-      filter.cityId = getAssignedCityId(req.user);
-    } else if (cityId) {
-      filter.cityId = cityId;
+    if (!isExactCodeLookup) {
+      const scopedCityId = resolveCityFilter(req.user, cityId);
+      if (scopedCityId) {
+        filter.cityId = scopedCityId;
+      }
     }
     
     // Поиск по коду: ищем и по короткому code, и по длинному number

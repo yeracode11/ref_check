@@ -65,6 +65,28 @@ describe('seasonal closure visit rules', () => {
   });
 });
 
+describe('mapMarkerVisitStatus after seasonal closure', () => {
+  const { mapMarkerVisitStatus, applySeasonalClosureUpdate } = require('../lib/fridgeVisitHelpers');
+
+  it('shows green (week) on map when reopened after closure', () => {
+    const oldVisit = new Date('2026-01-01T08:00:00.000Z');
+    const st = mapMarkerVisitStatus(oldVisit, 'installed', {
+      isSeasonalClosure: false,
+      fridgeType: 'restricted',
+      seasonalReopenedAt: new Date('2026-03-01T08:00:00.000Z'),
+      nowMs: new Date('2026-03-02T08:00:00.000Z').getTime(),
+    });
+    assert.equal(st, 'week');
+  });
+
+  it('applySeasonalClosureUpdate sets seasonalReopenedAt when unchecking', () => {
+    const fridge = { type: 'restricted', isSeasonalClosure: true };
+    applySeasonalClosureUpdate(fridge, false);
+    assert.equal(fridge.isSeasonalClosure, false);
+    assert.ok(fridge.seasonalReopenedAt instanceof Date);
+  });
+});
+
 describe('restricted object visit rules', () => {
   const {
     shouldIncludeInUnvisitedReport,

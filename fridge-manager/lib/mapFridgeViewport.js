@@ -6,6 +6,7 @@ const { getCheckinStatsForFridges } = require('./checkinStatsCache');
 const { getMapScopeManagerIds, getTeamCheckinStatsByFridge } = require('./salesTeam');
 const {
   combinedVisitMapStatus,
+  mapMarkerVisitStatus,
   getLastVisitFromStatsMap,
   visitStatusFromLastVisit,
   resolveEquipmentStatus,
@@ -70,11 +71,12 @@ function mapFridgeToMarker(f, statsByFridgeId, now) {
   const { lastVisit, lastFridgeCondition } = getLastVisitFromStatsMap(statsByFridgeId, f);
   const visitStatus = visitStatusFromLastVisit(lastVisit, { nowMs: now, fridgeType: f.type });
   const warehouseStatus = f.warehouseStatus || 'warehouse';
-  const status = combinedVisitMapStatus(lastVisit, warehouseStatus, {
+  const status = mapMarkerVisitStatus(lastVisit, warehouseStatus, {
     nowMs: now,
     fridgeType: f.type,
     locationAtDepot: f.locationAtDepot,
     isSeasonalClosure: f.isSeasonalClosure,
+    seasonalReopenedAt: f.seasonalReopenedAt,
   });
   const finalStatus = status === 'location_changed' ? (visitStatus || 'never') : status;
 
@@ -166,7 +168,7 @@ async function fetchViewportClusters(filter, bbox, cellSize) {
 async function fetchViewportPoints(filter, bbox, zoom) {
   const limit = Math.max(100, Math.min(5000, MAP_VIEWPORT_MAX_POINTS));
   const fridges = await Fridge.find(filter)
-    .select('_id code name address location warehouseStatus status type locationAtDepot isSeasonalClosure')
+    .select('_id code name address location warehouseStatus status type locationAtDepot isSeasonalClosure seasonalReopenedAt')
     .limit(limit)
     .lean();
 
@@ -244,7 +246,7 @@ async function fetchMapFridgeBulk(user, query) {
   const [total, fridges, warehouseHidden] = await Promise.all([
     Fridge.countDocuments(filter),
     Fridge.find(filter)
-      .select('_id code name address location warehouseStatus status type locationAtDepot isSeasonalClosure')
+      .select('_id code name address location warehouseStatus status type locationAtDepot isSeasonalClosure seasonalReopenedAt')
       .sort({ _id: 1 })
       .skip(skip)
       .limit(limit)

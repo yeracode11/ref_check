@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../shared/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { Card, Badge } from '../components/ui/Card';
@@ -48,6 +48,7 @@ const SEARCH_DEBOUNCE_MS = 500; // Задержка перед поиском (�
 
 export default function FridgesList() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const isAccountant = user?.role === 'accountant';
   const isManager = user?.role === 'manager';
@@ -77,10 +78,16 @@ export default function FridgesList() {
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openCodeHandled = useRef(false);
 
-  // QR для МХО / deep link: /fridges?open=CODE
+  // QR deep link: /fridges?open=CODE — МХО на страницу ремонта, остальные в модалку
   useEffect(() => {
     const openCode = searchParams.get('open')?.trim();
     if (!openCode || openCodeHandled.current) return;
+
+    if (isServiceManager) {
+      openCodeHandled.current = true;
+      navigate(`/checkin/${encodeURIComponent(openCode)}`, { replace: true });
+      return;
+    }
 
     let alive = true;
     (async () => {
@@ -106,7 +113,7 @@ export default function FridgesList() {
     return () => {
       alive = false;
     };
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, isServiceManager, navigate]);
 
   // Загрузка городов
   useEffect(() => {

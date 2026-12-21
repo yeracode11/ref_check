@@ -64,6 +64,24 @@ export function getDisplayIdentifier(
   return fridge.code || null;
 }
 
+const NUMBER_DISPLAY_CITIES = ['Шымкент', 'Кызылорда', 'Талдыкорган'];
+
+/**
+ * Формат кода для UI: короткие коды (#1) — с «#», длинные серийные номера — как в БД (без «#»).
+ * Так «29181125071» (Алматы) не путается с «029181125071» (Шымкент) из‑за префикса «#».
+ */
+export function formatFridgeCodeForDisplay(codeOrId: string | null | undefined, cityName?: string | null): string {
+  const bare = String(codeOrId ?? '').trim().replace(/^#+/, '');
+  if (!bare) return '';
+  if (NUMBER_DISPLAY_CITIES.includes(cityName || '')) return bare;
+  if (/^\d{10,}$/.test(bare)) return bare;
+  return `#${bare}`;
+}
+
+export function isNumberDisplayCity(cityName?: string | null): boolean {
+  return NUMBER_DISPLAY_CITIES.includes(cityName || '');
+}
+
 export type EquipmentStatus = 'working' | 'broken' | 'under_repair';
 export type EquipmentIndicator = 'blue' | 'purple' | 'orange';
 

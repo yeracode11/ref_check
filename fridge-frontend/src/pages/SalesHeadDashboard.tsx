@@ -165,6 +165,7 @@ export default function SalesHeadDashboard() {
       if (equipmentFilter === 'faulty') params.append('equipmentStatus', 'faulty');
       else if (equipmentFilter !== 'all') params.append('equipmentStatus', equipmentFilter);
       if (isAdmin && selectedCityId) params.append('cityId', selectedCityId);
+      else if (isSalesHead && assignedCityId) params.append('cityId', assignedCityId);
 
       const res = await api.get(`/api/fridges?${params.toString()}`);
       const data = res.data.data || res.data;
@@ -186,7 +187,7 @@ export default function SalesHeadDashboard() {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [user, search, statusFilter, equipmentFilter, isAdmin, selectedCityId]);
+  }, [user, search, statusFilter, equipmentFilter, isAdmin, isSalesHead, selectedCityId, assignedCityId]);
 
   useEffect(() => {
     loadFridges(0, true);
@@ -320,6 +321,7 @@ export default function SalesHeadDashboard() {
         endpoint="/api/admin/analytics/accountant"
         fixedCityId={isSalesHead ? assignedCityId : (selectedCityId || undefined)}
         hideManagerStats
+        showManagerStats
         showInstalledCount
         lazy
       />

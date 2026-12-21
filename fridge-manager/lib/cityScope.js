@@ -7,8 +7,8 @@ const {
 } = require('./fridgeVisitHelpers');
 const { fridgeIdMatchesCandidates } = require('./checkinDedup');
 
-/** Роли с фильтром списка холодильников по городу (менеджер, бухгалтер) */
-const CITY_SCOPED_ROLES = ['manager', 'accountant'];
+/** Роли с фильтром списка холодильников по городу */
+const CITY_SCOPED_ROLES = ['manager', 'accountant', 'service_manager', 'sales_head'];
 /** Роли, которым обязателен cityId в профиле */
 const ROLES_REQUIRING_CITY = ['manager', 'accountant', 'service_manager', 'sales_head'];
 const CITY_CHECKIN_IDS_TTL_MS = parseInt(process.env.CITY_CHECKIN_IDS_CACHE_TTL_MS || '300000', 10);

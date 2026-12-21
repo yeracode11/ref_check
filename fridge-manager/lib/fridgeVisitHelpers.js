@@ -256,8 +256,37 @@ function combinedVisitMapStatus(lastVisit, warehouseStatus, opts = {}) {
   return visitTimeliness;
 }
 
+/** Обновить флаг каникул и отметку «вернули в работу» (школа / режимный). */
+function applySeasonalClosureUpdate(fridgeLike, isSeasonalClosure) {
+  const nextOn = isSeasonalClosure === true || isSeasonalClosure === 'true';
+  const wasOn = !!fridgeLike.isSeasonalClosure;
+  fridgeLike.isSeasonalClosure = nextOn;
+  if (!supportsSeasonalClosureFlag(fridgeLike)) return;
+  if (wasOn && !nextOn) {
+    fridgeLike.seasonalReopenedAt = new Date();
+  } else if (nextOn) {
+    fridgeLike.seasonalReopenedAt = undefined;
+  }
+}
+
 /**
- * Сводка по городу: свежие/старые/на складе (по отметкам) и статусы склада.
+ * Цвет маркера на карте: после снятия каникул — зелёный, пока нет свежей отметки ТП.
+ * Отчёты используют combinedVisitMapStatus без этого override.
+ */
+function mapMarkerVisitStatus(lastVisit, warehouseStatus, opts = {}) {
+  const status = combinedVisitMapStatus(lastVisit, warehouseStatus, opts);
+  if (status === 'seasonal_closure') return status;
+  if (
+    opts.seasonalReopenedAt
+    && supportsSeasonalClosureFlag({ type: opts.fridgeType })
+    && (status === 'old' || status === 'never')
+  ) {
+    return 'week';
+  }
+  return status;
+}
+
+/**
  * Та же логика, что в GET /admin/statistics/by-cities и аналитике бухгалтера/НОП.
  */
 function computeCityFridgeStatsCounts(fridges, statsByFridgeId, nowMs = Date.now()) {
@@ -423,6 +452,8 @@ module.exports = {
   localDateKeyFromVisit,
   visitStatusFromLastVisit,
   combinedVisitMapStatus,
+  mapMarkerVisitStatus,
+  applySeasonalClosureUpdate,
   mergeCheckinStatsAggregationIntoMap,
   getLastVisitFromStatsMap,
   resolveEquipmentStatus,

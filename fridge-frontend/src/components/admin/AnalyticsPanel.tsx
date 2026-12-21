@@ -4,6 +4,7 @@ import {
   PieChart, Pie, Cell, Legend,
 } from 'recharts';
 import { api } from '../../shared/apiClient';
+import { formatFridgeCodeForDisplay } from '../../utils/fridgeUtils';
 import { Card } from '../ui/Card';
 
 type DailyCheckin = {
@@ -77,6 +78,8 @@ type AnalyticsPanelProps = {
   fixedCityId?: string;
   /** Для НОП: скрыть рейтинг менеджеров, показать сводку по непосещённым */
   hideManagerStats?: boolean;
+  /** Список ТП с отметками за период (для НОП) */
+  showManagerStats?: boolean;
   /** Скрыть таблицу «Давно не посещались» (админ-панель) */
   hideUnvisitedReport?: boolean;
   /** Скрыть карточки сводки — метрики уже есть выше на дашборде (админ) */
@@ -92,6 +95,7 @@ export function AnalyticsPanel({
   cities = [],
   fixedCityId,
   hideManagerStats = false,
+  showManagerStats = false,
   hideUnvisitedReport = false,
   hideSummaryCards = false,
   showInstalledCount = false,
@@ -379,6 +383,55 @@ export function AnalyticsPanel({
         </Card>
       </div>
 
+      {/* ТП — кто отмечается за период */}
+      {showManagerStats && (
+      <Card>
+        <h3 className="font-semibold text-slate-900 mb-4">👤 ТП — отметки за период</h3>
+        {data.managerStats.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200">
+                  <th className="text-left py-2 px-3 font-medium text-slate-600">ТП</th>
+                  <th className="text-right py-2 px-3 font-medium text-slate-600">Отметок</th>
+                  <th className="text-right py-2 px-3 font-medium text-slate-600">Последняя отметка</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.managerStats.map((m, idx) => (
+                  <tr key={m._id || m.username || idx} className="border-b border-slate-100 hover:bg-slate-50">
+                    <td className="py-2 px-3 font-medium text-slate-900">
+                      {m.fullName || m.username || String(m._id)}
+                      {m.fullName && m.username && (
+                        <span className="block text-xs font-normal text-slate-500">{m.username}</span>
+                      )}
+                    </td>
+                    <td className="py-2 px-3 text-right font-semibold text-blue-600">{m.count}</td>
+                    <td className="py-2 px-3 text-right text-slate-500">
+                      {m.lastVisit
+                        ? new Date(m.lastVisit).toLocaleString('ru-RU', {
+                          timeZone: 'Asia/Almaty',
+                          day: '2-digit',
+                          month: '2-digit',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                        : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="text-center py-8 text-slate-400">
+            Нет отметок ТП за выбранный период
+          </div>
+        )}
+      </Card>
+      )}
+
       {/* Точки без отметок / давно не посещались */}
       {!hideUnvisitedReport && (
       <Card>
@@ -402,7 +455,12 @@ export function AnalyticsPanel({
                   <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50">
                     <td className="py-2 px-3 font-medium text-slate-900">{f.name}</td>
                     <td className="py-2 px-3 text-slate-500 font-mono">
-                      {(f.cityId?.name === 'Шымкент' || f.cityId?.name === 'Кызылорда' || f.cityId?.name === 'Талдыкорган') && f.number ? f.number : `#${f.code}`}
+                      {formatFridgeCodeForDisplay(
+                        (f.cityId?.name === 'Шымкент' || f.cityId?.name === 'Кызылорда' || f.cityId?.name === 'Талдыкорган') && f.number
+                          ? f.number
+                          : f.code,
+                        f.cityId?.name,
+                      )}
                     </td>
                     <td className="py-2 px-3 text-slate-500 max-w-[200px] truncate">{f.address || '—'}</td>
                     <td className="py-2 px-3 text-right text-slate-500">

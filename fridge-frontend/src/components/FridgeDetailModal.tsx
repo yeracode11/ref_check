@@ -262,10 +262,12 @@ export function FridgeDetailModal({ fridgeId, onClose, onShowQR, onDeleted, onUp
     completedWorks: MxoRepairWorkKey[];
     comment: string;
     completeImmediately: boolean;
+    markFridgeWorking: boolean;
   }>({
     completedWorks: [],
     comment: '',
     completeImmediately: false,
+    markFridgeWorking: false,
   });
   const [savingRepair, setSavingRepair] = useState(false);
   const [completingRepairId, setCompletingRepairId] = useState<string | null>(null);
@@ -1350,10 +1352,28 @@ export function FridgeDetailModal({ fridgeId, onClose, onShowQR, onDeleted, onUp
                   <input
                     type="checkbox"
                     checked={repairForm.completeImmediately}
-                    onChange={(e) => setRepairForm({ ...repairForm, completeImmediately: e.target.checked })}
+                    onChange={(e) => setRepairForm({
+                      ...repairForm,
+                      completeImmediately: e.target.checked,
+                      markFridgeWorking: e.target.checked ? true : repairForm.markFridgeWorking,
+                    })}
                     className="rounded border-slate-300"
                   />
                   Ремонт уже завершён
+                </label>
+                <label className="flex items-start gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={repairForm.markFridgeWorking}
+                    onChange={(e) => setRepairForm({ ...repairForm, markFridgeWorking: e.target.checked })}
+                    className="rounded border-slate-300 mt-0.5"
+                  />
+                  <span>
+                    Исправен
+                    <span className="block text-xs text-slate-500 mt-0.5 font-normal">
+                      Холодильник рабочий (если ошибочно отмечен сломанным)
+                    </span>
+                  </span>
                 </label>
                 <div className="flex gap-3 pt-2">
                   <button
@@ -1371,9 +1391,10 @@ export function FridgeDetailModal({ fridgeId, onClose, onShowQR, onDeleted, onUp
                           completedWorks: repairForm.completedWorks,
                           comment: repairForm.comment.trim() || undefined,
                           completeImmediately: repairForm.completeImmediately,
+                          markFridgeWorking: repairForm.markFridgeWorking,
                         });
                         setShowRepairForm(false);
-                        setRepairForm({ completedWorks: [], comment: '', completeImmediately: false });
+                        setRepairForm({ completedWorks: [], comment: '', completeImmediately: false, markFridgeWorking: false });
                         setRepairs([]);
                         await loadRepairs();
                         const res = useAdminApi

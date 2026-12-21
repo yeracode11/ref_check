@@ -9,6 +9,8 @@ const {
   findFridgeByIdentifier,
   resolveFridgeDocumentByIdOrIdentifier,
   normalizeCityId,
+  isCityScopedRole,
+  resolveCityFilter,
 } = require('../lib/cityScope');
 
 describe('cityScope access', () => {
@@ -95,6 +97,15 @@ describe('cityScope access', () => {
 
   it('admin always has access', () => {
     assert.equal(userCanAccessFridge({ role: 'admin' }, { cityId: otherCityId }), true);
+  });
+
+  it('sales_head and service_manager are city-scoped', () => {
+    assert.equal(isCityScopedRole('sales_head'), true);
+    assert.equal(isCityScopedRole('service_manager'), true);
+    const almatyId = new mongoose.Types.ObjectId();
+    const salesHead = { role: 'sales_head', cityId: almatyId };
+    assert.equal(String(resolveCityFilter(salesHead, null)), String(almatyId));
+    assert.equal(String(resolveCityFilter(salesHead, otherCityId)), String(almatyId));
   });
 
   it('resolveFridgeDocumentByIdOrIdentifier falls back to identifier for accountant', async () => {

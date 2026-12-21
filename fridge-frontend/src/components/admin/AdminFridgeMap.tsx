@@ -16,7 +16,7 @@ import {
 import {
   CityMapCenter,
   buildMapViewSettings,
-  isNearCityCenter,
+  isPointInCityMapRegion,
   toLatLngTuple,
 } from '../../utils/cityMapCenters';
 import { resolveUserCityId } from '../../utils/userCityId';
@@ -235,6 +235,16 @@ function exactLocationKey(lat: number, lng: number): string {
   return `${lat.toFixed(6)},${lng.toFixed(6)}`;
 }
 
+/** Разносит точки с одинаковыми GPS по кругу, чтобы каждый холодильник был отдельным маркером. */
+function spreadStackPosition(lat: number, lng: number, index: number, total: number): [number, number] {
+  if (total <= 1) return [lat, lng];
+  const radiusMeters = 12;
+  const angle = (2 * Math.PI * index) / total;
+  const dLat = (radiusMeters / 111_320) * Math.cos(angle);
+  const dLng = (radiusMeters / (111_320 * Math.cos((lat * Math.PI) / 180))) * Math.sin(angle);
+  return [lat + dLat, lng + dLng];
+}
+
 function groupPointsByExactLocation(points: MapPointItem[]): MapPointItem[][] {
   const groups = new Map<string, MapPointItem[]>();
   for (const point of points) {
@@ -351,8 +361,14 @@ function MapLegend({
       {fridgeCount != null && fridgeCount > 0 && (
         <span className="text-slate-500 ml-auto">
           {(installedCount ?? 0) > 0
-            ? `${installedCount!.toLocaleString('ru-RU')} установлено · ${fridgeCount.toLocaleString('ru-RU')} маркеров`
-            : `${fridgeCount.toLocaleString('ru-RU')} маркеров на карте`}
+            ? `${installedCount!.toLocaleString('ru-RU')} установлено · ${(markerCount ?? fridgeCount).toLocaleString('ru-RU')} на карте`
+            : `${(markerCount ?? fridgeCount).toLocaleString('ru-RU')} на карте`}
+          {markerCount != null && markerCount < fridgeCount && (
+            <span className="text-slate-400">
+              {' '}
+              ({fridgeCount - markerCount} по одному адресу)
+            </span>
+          )}
         </span>
       )}
       {warehouseHidden != null && warehouseHidden > 0 && (
@@ -458,7 +474,7 @@ function AdminFridgeMapInner({ cityId: cityIdProp, cityName, cityCode }: Props) 
       if (lat === 0 && lng === 0) continue;
       if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
 
-      if (filterOutliers && !isNearCityCenter(lat, lng, viewCenter)) {
+      if (filterOutliers && !isPointInCityMapRegion(lat, lng, viewCenter)) {
         skippedFar++;
         continue;
       }
@@ -467,46 +483,37 @@ function AdminFridgeMapInner({ cityId: cityIdProp, cityName, cityCode }: Props) 
     }
 
     for (const group of groupPointsByExactLocation(visiblePoints)) {
-      const f = group[0];
-      const [lng, lat] = f.location!.coordinates;
-      const position: L.LatLngTuple = [lat, lng];
-      const stackCount = group.length;
-      const equipmentStatuses = group.map((item) => item.equipmentStatus);
-      const visitStatuses = group.map((item) => {
-        const equipmentStatus = item.equipmentStatus || 'working';
-        return equipmentStatus === 'broken' || equipmentStatus === 'under_repair'
+      group.forEach((f, indexInStack) => {
+        const [lng, lat] = f.location!.coordinates;
+        const [spreadLat, spreadLng] = spreadStackPosition(lat, lng, indexInStack, group.length);
+        const position: L.LatLngTuple = [spreadLat, spreadLng];
+        const equipmentStatus = f.equipmentStatus || 'working';
+        const visitStatus = equipmentStatus === 'broken' || equipmentStatus === 'under_repair'
           ? 'never'
-          : item.status;
+          : f.status;
+        const markerColor = getMarkerColor(visitStatus, equipmentStatus, f.warehouseStatus);
+        const iconKey = `${visitStatus}:${equipmentStatus}:${f.warehouseStatus || ''}:${f.id}`;
+        let icon = iconCacheRef.current.get(iconKey);
+        if (!icon) {
+          icon = createPointIcon(markerColor);
+          iconCacheRef.current.set(iconKey, icon);
+        }
+
+        const fridgeGroup = [f];
+        const marker = L.marker(position, {
+          icon,
+          status: visitStatus,
+          equipmentStatus,
+          fridgeGroup,
+        } as L.MarkerOptions & { status: string; equipmentStatus: EquipmentStatus; fridgeGroup: MapPointItem[] });
+
+        marker.on('click', (event) => {
+          L.DomEvent.stopPropagation(event);
+          openFridgePopup(map, position, fridgeGroup);
+        });
+
+        markerLayers.push(marker);
       });
-      const markerColor = stackCount > 1
-        ? getClusterColor(visitStatuses, equipmentStatuses)
-        : getMarkerColor(
-          visitStatuses[0],
-          equipmentStatuses[0],
-          group[0].warehouseStatus,
-        );
-      const iconKey = stackCount > 1
-        ? `stack:${markerColor}:${stackCount}:${lat}:${lng}`
-        : `${visitStatuses[0]}:${equipmentStatuses[0] || 'working'}:${group[0].warehouseStatus || ''}:${f.id}`;
-      let icon = iconCacheRef.current.get(iconKey);
-      if (!icon) {
-        icon = createPointIcon(markerColor, stackCount);
-        iconCacheRef.current.set(iconKey, icon);
-      }
-
-      const marker = L.marker(position, {
-        icon,
-        status: visitStatuses[0],
-        equipmentStatus: equipmentStatuses[0],
-        fridgeGroup: group,
-      } as L.MarkerOptions & { status: string; equipmentStatus: EquipmentStatus; fridgeGroup: MapPointItem[] });
-
-      marker.on('click', (event) => {
-        L.DomEvent.stopPropagation(event);
-        openFridgePopup(map, position, group);
-      });
-
-      markerLayers.push(marker);
     }
 
     if (markerLayers.length) {

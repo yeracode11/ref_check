@@ -12,6 +12,8 @@ const {
   buildCheckinFridgeIdCandidates,
   visitStatusFromLastVisit,
   combinedVisitMapStatus,
+  mapMarkerVisitStatus,
+  applySeasonalClosureUpdate,
   getLastVisitFromStatsMap,
   resolveEquipmentStatus,
   shouldIncludeInUnvisitedReport,
@@ -162,7 +164,7 @@ router.get('/fridge-status', authenticateToken, requireAdminOrAccountantOrSalesH
 
     let query = Fridge.find(fridgeQuery);
     if (forMap) {
-      query = query.select('_id code name address location warehouseStatus status type locationAtDepot isSeasonalClosure').lean();
+      query = query.select('_id code name address location warehouseStatus status type locationAtDepot isSeasonalClosure seasonalReopenedAt').lean();
     } else {
       query = query.populate('cityId', 'name code').sort({ createdAt: -1 }).lean();
     }
@@ -206,11 +208,12 @@ router.get('/fridge-status', authenticateToken, requireAdminOrAccountantOrSalesH
       }
 
       const warehouseStatus = f.warehouseStatus || 'warehouse';
-      const status = combinedVisitMapStatus(lastVisit, warehouseStatus, {
+      const status = mapMarkerVisitStatus(lastVisit, warehouseStatus, {
         nowMs: now,
         fridgeType: f.type,
         locationAtDepot: f.locationAtDepot,
         isSeasonalClosure: f.isSeasonalClosure,
+        seasonalReopenedAt: f.seasonalReopenedAt,
       });
       const finalStatus = status === 'location_changed' ? (visitStatus || 'never') : status;
 
@@ -1946,10 +1949,8 @@ router.patch('/fridges/:id/status', authenticateToken, requireAdminOrAccountant,
     fridge.warehouseStatus = warehouseStatus;
 
     if (isSeasonalClosure !== undefined) {
-      fridge.isSeasonalClosure = isSeasonalClosure === true || isSeasonalClosure === 'true';
+      applySeasonalClosureUpdate(fridge, isSeasonalClosure);
     }
-
-    // Обновляем clientInfo если передан
     if (clientInfo !== undefined) {
       if (!clientInfo || Object.keys(clientInfo).length === 0) {
         fridge.clientInfo = null;
@@ -2032,7 +2033,7 @@ router.patch('/fridges/:id', authenticateToken, requireAdminOrAccountant, async 
     if (address !== undefined) fridge.address = address;
     if (description !== undefined) fridge.description = description;
     if (isSeasonalClosure !== undefined) {
-      fridge.isSeasonalClosure = isSeasonalClosure === true || isSeasonalClosure === 'true';
+      applySeasonalClosureUpdate(fridge, isSeasonalClosure);
     }
 
     // Только админ может менять cityId и active

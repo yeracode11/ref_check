@@ -34,6 +34,7 @@ router.post('/', authenticateToken, requireAdminOrServiceManager, async (req, re
       replacedParts,
       comment,
       completeImmediately,
+      markFridgeWorking,
     } = req.body;
 
     const fridgeOid = parseObjectId(fridgeId);
@@ -58,6 +59,7 @@ router.post('/', authenticateToken, requireAdminOrServiceManager, async (req, re
     }
 
     const shouldComplete = completeImmediately === true || completeImmediately === 'true';
+    const shouldMarkWorking = markFridgeWorking === true || markFridgeWorking === 'true';
     if (!shouldComplete) {
       const existingActive = await Repair.findOne({
         fridgeId: fridgeOid,
@@ -93,14 +95,15 @@ router.post('/', authenticateToken, requireAdminOrServiceManager, async (req, re
       completedAt: shouldComplete ? now : undefined,
     });
 
-    const fridgeUpdate = {
-      status: shouldComplete ? 'working' : 'under_repair',
-    };
-    if (!shouldComplete && !fridge.brokenSince) {
-      fridgeUpdate.brokenSince = parsedDate;
-    }
-    if (shouldComplete) {
+    const fridgeUpdate = {};
+    if (shouldComplete || shouldMarkWorking) {
+      fridgeUpdate.status = 'working';
       fridgeUpdate.brokenSince = null;
+    } else {
+      fridgeUpdate.status = 'under_repair';
+      if (!fridge.brokenSince) {
+        fridgeUpdate.brokenSince = parsedDate;
+      }
     }
 
     await Fridge.findByIdAndUpdate(fridgeOid, { $set: fridgeUpdate });

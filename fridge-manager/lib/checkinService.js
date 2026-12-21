@@ -109,7 +109,7 @@ async function syncFridgeFromCheckin({
       // Отметка на точке = холодильник установлен у клиента (не на складе)
       update.warehouseStatus = 'installed';
     }
-    await Fridge.findByIdAndUpdate(target._id, { $set: update }, { new: true });
+    await Fridge.findByIdAndUpdate(target._id, { $set: update, $unset: { seasonalReopenedAt: '' } }, { new: true });
     return;
   }
 
@@ -149,6 +149,7 @@ async function syncFridgeFromCheckin({
         ...(address ? { address } : {}),
         ...fridgeStatusUpdate,
       },
+      $unset: { seasonalReopenedAt: '' },
     },
     { new: true },
   );
@@ -182,7 +183,24 @@ function normalizeLocationInput(location) {
 }
 
 async function resolveFridgeForCheckin(user, normalizedFridgeId) {
-  const fridge = await findFridgeByIdentifier(normalizedFridgeId);
+  let lookupCityId = null;
+  if (user.role === 'manager') {
+    lookupCityId = getAssignedCityId(user);
+    if (!lookupCityId && user.id) {
+      const dbUser = await User.findById(user.id).select('cityId').lean();
+      lookupCityId = normalizeCityId(dbUser?.cityId);
+    }
+    if (!lookupCityId) {
+      const err = new Error('Для менеджера не назначен город');
+      err.status = 403;
+      throw err;
+    }
+  }
+
+  const fridge = await findFridgeByIdentifier(
+    normalizedFridgeId,
+    lookupCityId ? { cityId: lookupCityId } : {},
+  );
   if (!fridge) {
     const err = new Error(
       'Холодильник не найден. Проверьте код QR или обратитесь к администратору.',
@@ -192,19 +210,9 @@ async function resolveFridgeForCheckin(user, normalizedFridgeId) {
   }
 
   if (user.role === 'manager') {
-    let cityId = getAssignedCityId(user);
-    if (!cityId && user.id) {
-      const dbUser = await User.findById(user.id).select('cityId').lean();
-      cityId = normalizeCityId(dbUser?.cityId);
-    }
-    if (!cityId) {
-      const err = new Error('Для менеджера не назначен город');
-      err.status = 403;
-      throw err;
-    }
     if (!userCanAccessCity(user, fridge.cityId)) {
       const [managerCity, fridgeCity] = await Promise.all([
-        City.findById(cityId).select('name').lean(),
+        City.findById(lookupCityId).select('name').lean(),
         City.findById(fridge.cityId).select('name').lean(),
       ]);
       const err = new Error(

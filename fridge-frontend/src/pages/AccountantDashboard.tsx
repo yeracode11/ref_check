@@ -497,7 +497,8 @@ export default function AccountantDashboard() {
       setFridges((prev) =>
         prev.map((f) => (f._id === fridge._id ? { ...f, isSeasonalClosure: checked } : f)),
       );
-      showToast(checked ? 'Объект отмечен как закрытый' : 'Флаг каникул снят', 'success');
+      setMapRefreshKey((k) => k + 1);
+      showToast(checked ? 'Объект отмечен как закрытый' : 'Объект возвращён в работу', 'success');
     } catch (e: any) {
       showToast(e?.response?.data?.error || e?.message || 'Ошибка сохранения', 'error');
     } finally {
@@ -1051,6 +1052,7 @@ export default function AccountantDashboard() {
         <FridgeDetailModal
           fridgeId={selectedFridgeDetailId}
           onClose={() => setSelectedFridgeDetailId(null)}
+          onUpdated={() => setMapRefreshKey((k) => k + 1)}
         />
       )}
 

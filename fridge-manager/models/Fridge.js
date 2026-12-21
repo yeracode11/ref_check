@@ -69,6 +69,8 @@ const FridgeSchema = new mongoose.Schema(
     },
     // Объект закрыт на каникулы / временно не работает
     isSeasonalClosure: { type: Boolean, default: false },
+    /** Когда сняли «каникулы» — на карте зелёный до следующей отметки ТП */
+    seasonalReopenedAt: { type: Date },
     // Тип объекта: обычный, школа, режимный
     type: {
       type: String,

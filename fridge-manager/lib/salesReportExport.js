@@ -253,7 +253,8 @@ async function loadFullExportContext(user, query, opts = {}) {
       { useCache: true },
     ),
     countBrokenCheckinsByFridge(fridges, checkinIdList),
-    buildLastManagerDisplayByFridgeId(fridges, exportPeriod.since),
+    // All-time last TP — must match «Последний визит» on «Давно» (not limited to export period).
+    buildLastManagerDisplayByFridgeId(fridges, null),
   ]);
 
   return {
